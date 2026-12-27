@@ -19,34 +19,62 @@ I defined the feature set and the interaction flows around:
 
 ## System architecture
 
-```text
-User request
-    |
-    v
-Intent interpretation / deterministic routing
-    |
-    v
-Local context assembly
-(files, apps, services, recent conversation)
-    |
-    v
-Structured action plan
-    |
-    v
-Plan validation and policy checks
-    |
-    v
-Local target resolution
-    |
-    v
-Capability-specific executor
-    |
-    v
-Observed result, errors and follow-up context
+The architecture is organized as a controlled pipeline: language understanding proposes an action, deterministic application logic validates and resolves it, and capability-specific executors interact with Windows.
+
+```mermaid
+flowchart TB
+    U(["User request<br/>English · Tenglish · Voice"])
+    subgraph EXPERIENCE["Interaction layer"]
+      UI["PySide6 desktop UI<br/>Command bar · Results · Voice"]
+      MEM["Conversation context<br/>Bounded follow-up state"]
+    end
+    subgraph INTELLIGENCE["Planning layer"]
+      ROUTE{"Deterministic route<br/>or AI interpretation?"}
+      LLM["Hosted model provider<br/>Intent + structured plan"]
+      PLAN["Typed action plan"]
+    end
+    subgraph CONTROL["Control and resolution layer"]
+      CTX["Local context assembly<br/>Files · Apps · Services"]
+      VALID["Schema validation<br/>Policy · Confirmation"]
+      RESOLVE["Local target resolution<br/>Canonical paths · Real app/service"]
+    end
+    subgraph EXECUTION["Windows capability layer"]
+      FILE["Filesystem operations"]
+      PROC["Application / process control"]
+      PS["PowerShell executor"]
+      SYS["Windows system APIs"]
+    end
+    RESULT(["Observed outcome<br/>Exit code · Output · Error · Status"])
+    U --> UI
+    UI <--> MEM
+    UI --> ROUTE
+    ROUTE -->|Needs model| LLM
+    ROUTE -->|Known command| PLAN
+    LLM --> PLAN
+    CTX --> PLAN
+    PLAN --> VALID --> RESOLVE
+    RESOLVE --> FILE
+    RESOLVE --> PROC
+    RESOLVE --> PS
+    RESOLVE --> SYS
+    FILE --> RESULT
+    PROC --> RESULT
+    PS --> RESULT
+    SYS --> RESULT
+    RESULT --> UI
+    classDef entry fill:#e8f1ff,stroke:#356ac3,color:#142b4d,stroke-width:1.5px
+    classDef brain fill:#f1eaff,stroke:#7952b3,color:#30204b
+    classDef guard fill:#fff2d9,stroke:#b7791f,color:#4a3210
+    classDef exec fill:#e6f5ed,stroke:#27835a,color:#153d2b
+    classDef output fill:#e8f5f7,stroke:#277b86,color:#14383c,stroke-width:1.5px
+    class U,UI entry
+    class ROUTE,LLM,PLAN brain
+    class CTX,VALID,RESOLVE guard
+    class FILE,PROC,PS,SYS exec
+    class RESULT output
 ```
 
-The key boundary I designed is between **planning** and **execution**. The language model can interpret intent and propose a structured action, but local application code remains responsible for resolving real paths, installed applications and registered services. The executor—not the model—determines whether an operation succeeded.
-
+**Critical boundary:** the model proposes; application code validates, resolves and executes. Only the executor's observed result is reported as completion.
 ## Engineering decisions and why they matter
 
 ### 1. Typed actions instead of model-generated arbitrary code
