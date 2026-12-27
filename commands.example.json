@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "name": "gpu",
+      "execution_type": "operation",
+      "description": "GPU load, VRAM and temperature",
+      "aliases": ["vram"],
+      "target": "gpu_info",
+      "action": "start", "params": {}, "steps": [], "args": [], "shortcut": "", "confirm": false
+    },
+    {
+      "name": "rag",
+      "execution_type": "service",
+      "description": "Start the ChanduRAGSearcher backend (must be registered in services.json)",
+      "aliases": [],
+      "target": "ChanduRAGSearcher",
+      "action": "start", "params": {}, "steps": [], "args": [], "shortcut": "", "confirm": false
+    },
+    {
+      "name": "dev",
+      "execution_type": "sequence",
+      "description": "Open VS Code, then start a registered backend",
+      "aliases": [],
+      "target": "", "action": "start", "params": {},
+      "steps": [
+        {"type": "open_app", "app": "vscode"},
+        {"type": "start_service", "service": "ChanduRAGSearcher"}
+      ],
+      "args": [], "shortcut": "", "confirm": true
+    },
+    {
+      "name": "yt",
+      "execution_type": "url",
+      "description": "YouTube search: yt lofi beats",
+      "aliases": [],
+      "target": "https://www.youtube.com/results?search_query={query}",
+      "action": "start", "params": {}, "steps": [], "args": ["query"], "shortcut": "", "confirm": false
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "ChanduRAGSearcher": {
+    "executable": "C:\\Path\\To\\Python\\python.exe",
+    "args": ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
+    "cwd": "C:\\Path\\To\\ChanduRAGSearcher",
+    "health_url": "http://127.0.0.1:8000/health",
+    "url": "http://127.0.0.1:8000"
+  }
+}

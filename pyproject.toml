@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nemoshell"
+version = "0.7.3"
+description = "Lightweight provider-independent AI desktop command assistant"
+requires-python = ">=3.11"
+dependencies = ["PySide6>=6.7,<7", "httpx>=0.27,<1", "platformdirs>=4,<5", "keyring>=25,<26", "watchdog>=4,<7", "psutil>=6,<8"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["nemoshell*"]
