@@ -1,94 +1,115 @@
-# NemoShell 0.7.3 — Human-Designed Desktop Automation, AI-Assisted Implementation
+# NemoShell — Human-Designed Desktop Automation, AI-Assisted Implementation
 
-**A working Windows desktop assistant designed around natural-language intent, local context, policy-controlled actions and observable execution.**
+**I designed the system, its architecture, feature behaviour and end-to-end workflows. AI coding tools generated the implementation under my direction.**
 
-> **Engineering approach:** Product direction, system design, feature requirements, user workflows, component boundaries, safety expectations and iterative validation were directed by the project owner. AI coding tools generated the source code under that direction. This is an AI-assisted implementation of a human-directed system design—not a claim of manually authored source code.
+NemoShell is a working Windows desktop assistant that turns natural-language requests—including English and Tenglish—into local desktop and development actions. My focus in this project was designing how an AI assistant should interact with a real operating system without treating an LLM response as an executable truth.
 
-## What the system does
+## What I designed
 
-NemoShell turns English and Telugu-English (Tenglish) requests into Windows desktop and development actions. It can resolve local files and folders, launch applications and games, manage registered development services, inspect Windows state, and run reviewed PowerShell commands.
+I approached the problem as an end-to-end action system rather than a chat interface. A user should be able to ask for a file, application, game, development service or Windows operation in ordinary language. The system must understand the intent, identify the correct local target, decide whether the action is allowed, execute it through the appropriate Windows capability and report what actually happened.
 
-The core design problem is not simply sending a prompt to an LLM. It is translating ambiguous user intent into a typed action, resolving the correct local target, applying policy, executing the operation and reporting the real result.
+I defined the feature set and the interaction flows around:
+- Natural-language command input, including English and Tenglish.
+- File and folder discovery across configured roots, with exact-path handling, ranked matches and ambiguity resolution.
+- Application and game discovery using Windows application metadata, Start Menu shortcuts and supported game manifests.
+- Registration and lifecycle management of development services, including executable, arguments, working directory and optional health checks.
+- Windows system inspection and selected filesystem/window operations.
+- PowerShell as a general-purpose execution path for tasks without a dedicated action.
+- Desktop interaction through a PySide6 GUI, command bar, result matrix, keyboard workflows and optional voice input.
 
-## System design at a glance
+## System architecture
 
-\`\`\`text
-User request (English / Tenglish)
-             |
-             v
-     Intent interpretation
-       (AI provider)
-             |
-             v
- Local context + target resolution
- files | apps | services | history
-             |
-             v
-       Typed action plan
-             |
-             v
-     Validation / policy
-             |
-             v
-     Windows execution
-             |
-             v
- Actual result + follow-up context
-\`\`\`
+```text
+User request
+    |
+    v
+Intent interpretation / deterministic routing
+    |
+    v
+Local context assembly
+(files, apps, services, recent conversation)
+    |
+    v
+Structured action plan
+    |
+    v
+Plan validation and policy checks
+    |
+    v
+Local target resolution
+    |
+    v
+Capability-specific executor
+    |
+    v
+Observed result, errors and follow-up context
+```
 
-The architecture deliberately separates planning from execution. The model does not get to invent executable paths or claim an operation succeeded. Local components resolve targets, policy checks the action, and the executor returns the observed outcome.
+The key boundary I designed is between **planning** and **execution**. The language model can interpret intent and propose a structured action, but local application code remains responsible for resolving real paths, installed applications and registered services. The executor—not the model—determines whether an operation succeeded.
 
-## Designed capabilities
+## Engineering decisions and why they matter
 
-- **File and folder intelligence:** configured-root indexing, SQLite metadata, exact-path resolution, ranked filename matching, ambiguity handling and incremental filesystem updates.
-- **Application and game launch:** Windows Start Menu and installed-app metadata, plus Steam and Epic manifest discovery.
-- **Development-service lifecycle:** user-registered executable, arguments, working directory and optional health-check/browser URL; start, status, stop and restart.
-- **Windows operations:** process, memory, disk, network, battery, port and system information; selected filesystem and window actions.
-- **PowerShell as a general execution surface:** typed command generation, command preview, policy checks, confirmation for state changes, bounded execution and real stdout/stderr/exit-code reporting.
-- **Desktop interaction:** PySide6 GUI, command bar, result matrix, keyboard workflows, background/tray mode and optional voice input.
-- **AI provider abstraction:** OpenAI-compatible endpoints, NVIDIA, Groq, OpenRouter, Gemini and Anthropic request paths are implemented in the provider layer.
+### 1. Typed actions instead of model-generated arbitrary code
+I chose a constrained action representation so the application can validate action types and parameters before dispatch. This makes the model a planner, not an unrestricted operating-system process.
 
-## Key engineering decisions
+### 2. Separate intent recognition from local entity resolution
+“Open an application” and “open its folder” are different operations even when they contain the same name. I designed distinct resolution paths so a fuzzy filename match cannot accidentally become an application launch.
 
-1. **Intent is distinct from entity resolution.** “Open GTA V” should launch a game; “open GTA V folder” should search for a directory.
-2. **Typed actions instead of free-form execution.** The planner emits a constrained action schema.
-3. **Local state is authoritative for local targets.** Files, installed applications and registered services are resolved on the machine.
-4. **Policy sits between model and operating system.** State-changing operations require review/confirmation; dangerous patterns are rejected.
-5. **Execution results are observable.** The assistant reports the process result rather than repeating the model's prediction.
-6. **Local data stays local where designed.** File contents are not sent to the model; metadata and selected context are used for resolution.
+### 3. Local machine state is authoritative
+The model should not invent executable paths, process IDs, ports or service configurations. The application resolves these from Windows and the user's registered local configuration.
 
-## Technology
+### 4. Policy between AI and the operating system
+State-changing operations pass through validation and confirmation rules. PowerShell commands are previewed and checked before execution. This reduces accidental actions, while remaining explicit that policy checks are not a security sandbox.
 
-Python 3.11+, PySide6, httpx, platformdirs, keyring, watchdog and psutil. See [Development](docs/DEVELOPMENT.md) and [Architecture](docs/ARCHITECTURE.md).
+### 5. Observable execution rather than conversational success claims
+The system returns actual stdout, stderr, exit code, timeout and operation result. A model saying “done” is not treated as proof that Windows completed the operation.
 
-## Run from source
+### 6. Metadata-first local search
+I designed file discovery around indexed metadata and configured roots rather than uploading document contents. SQLite stores searchable file metadata; exact paths take precedence, and ambiguous matches can be surfaced to the user.
 
-\`\`\`powershell
+### 7. Provider abstraction
+Provider-specific request handling is separated from agent orchestration so the application can work with supported hosted model APIs without coupling the action system to one vendor.
+
+## Implementation structure
+
+| Area | Responsibility |
+|---|---|
+| `agent.py`, `providers.py`, `router.py` | Intent interpretation, provider calls, structured plans and deterministic routes |
+| `indexer.py`, `watcher.py` | Local file metadata index and filesystem updates |
+| `applications.py` | Application and game discovery |
+| `services.py` | Registered development-service lifecycle |
+| `policy.py`, `pscheck.py`, `security.py` | Plan and command validation |
+| `executor.py`, `pwsh.py`, `windows.py` | Windows action execution |
+| `memory.py` | Bounded conversational context and follow-up handling |
+| `gui.py`, `app.py`, `cmdbar.py`, `matrix.py` | Desktop experience and result presentation |
+
+## Technology choices
+
+Python 3.11+, PySide6, httpx, platformdirs, keyring, watchdog and psutil. The application uses SQLite for local indexing and the operating-system credential-store abstraction for provider secrets.
+
+## AI-assisted implementation
+
+I directed the product requirements, architecture, module responsibilities, action schemas, user flows, safety expectations and iterative corrections. AI coding tools generated the source code from those specifications. I used the running application, test cases and observed failures to refine the design and implementation. This is an accurate description of my contribution; I do not claim to have manually authored every line.
+
+## Build and run
+
+```powershell
 python -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m pip install pytest
 python -m nemoshell
-\`\`\`
+```
 
-For the Windows-specific setup, configuration and build steps, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+## Verification and limits
 
-## Documentation
+The repository includes tests for planning, indexing, path resolution, policy, execution, services, Windows operations and GUI flows. The presence of tests is not evidence that every Windows integration scenario has passed. PowerShell runs with the current user's permissions and is not a sandbox; voice recognition uses an online service when enabled; full document-content indexing is outside the current scope. See [Testing](docs/TESTING.md) and [Architecture](docs/ARCHITECTURE.md).
 
-- [Architecture and component boundaries](docs/ARCHITECTURE.md)
+## Detailed engineering notes
+
+- [System architecture](docs/ARCHITECTURE.md)
 - [Feature implementation map](docs/IMPLEMENTATION.md)
-- [AI-assisted development and project-owner contribution](docs/AI_ASSISTED_DEVELOPMENT.md)
-- [Development setup](docs/DEVELOPMENT.md)
-- [Testing and verification boundaries](docs/TESTING.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Release history](docs/CHANGELOG.md)
+- [AI-assisted development and my contribution](docs/AI_ASSISTED_DEVELOPMENT.md)
+- [Development guide](docs/DEVELOPMENT.md)
+- [Testing and verification](docs/TESTING.md)
 
-## Current scope and limitations
-
-NemoShell is Windows-focused. PowerShell commands run with the current user's permissions and are not a security sandbox. Voice recognition uses an online service when enabled. Full document-content indexing is not included. Windows-specific GUI, app discovery, credential-store, service and PowerShell behaviour must be validated on the target PC.
-
-This repository contains the source and tests for version 0.7.3. The presence of tests does not by itself mean every Windows integration scenario has passed. See [Testing](docs/TESTING.md).
-
-## Project positioning
-
-**Human-directed system design. AI-generated code. Working software, with explicit verification boundaries.**
+**Portfolio theme: I design AI-enabled systems and their operating workflows; AI coding tools help translate that design into working software.**
